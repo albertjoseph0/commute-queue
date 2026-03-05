@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Commute</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro', system-ui, sans-serif;
+      background: #0a0a0a;
+      color: #f5f5f5;
+      min-height: 100dvh;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .container {
+      max-width: 430px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    .go-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 0 32px;
+    }
+
+    .go-button {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      border: none;
+      background: #22c55e;
+      color: #000;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      box-shadow: 0 0 40px rgba(34, 197, 94, 0.3);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .go-button:active {
+      transform: scale(0.95);
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+    }
+
+    .go-button.empty {
+      background: #333;
+      color: #666;
+      box-shadow: none;
+      pointer-events: none;
+    }
+
+    /* --- Now Playing Bar --- */
+    #now-playing {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+    }
+
+    #now-playing.active { display: block; }
+
+    #yt-container {
+      display: none;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    #yt-container.active { display: block; }
+
+    #yt-container iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .now-playing-bar {
+      max-width: 430px;
+      margin: 0 auto;
+      background: #111;
+      border-top: 1px solid #222;
+      padding: 12px 16px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+
+    .now-playing-info {
+      margin-bottom: 8px;
+    }
+
+    .now-playing-source {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #22c55e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 2px;
+    }
+
+    .now-playing-title {
+      display: block;
+      font-size: 15px;
+      font-weight: 500;
+      color: #f5f5f5;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .now-playing-progress {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .now-playing-time {
+      font-size: 11px;
+      color: #666;
+      min-width: 36px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #np-remaining { text-align: right; }
+
+    .now-playing-progress-track {
+      flex: 1;
+      height: 4px;
+      background: #333;
+      border-radius: 2px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .now-playing-progress-fill {
+      height: 100%;
+      background: #22c55e;
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .now-playing-controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    .now-playing-pause {
+      flex: 1;
+      padding: 14px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      color: #f5f5f5;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .now-playing-pause:active {
+      background: #222;
+      transform: scale(0.98);
+    }
+
+    .now-playing-skip {
+      flex: 1;
+      padding: 14px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      color: #f5f5f5;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .now-playing-skip:active {
+      background: #222;
+      transform: scale(0.98);
+    }
+
+    /* --- Queue --- */
+    .queue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0 8px;
+      border-top: 1px solid #222;
+    }
+
+    .queue-header h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .shuffle-button {
+      background: none;
+      border: 1px solid #333;
+      color: #aaa;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .shuffle-button:active { background: #222; }
+
+    .queue-list {
+      list-style: none;
+      padding-bottom: 200px;
+    }
+
+    .queue-item {
+      position: relative;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    .queue-item-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid #1a1a1a;
+      background: #0a0a0a;
+      position: relative;
+      transition: transform 0.2s;
+    }
+
+    .queue-item-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .queue-item-icon.link { background: #1e3a5f; }
+    .queue-item-icon.youtube { background: #7f1d1d; }
+    .queue-item-icon.spotify { background: #1a472a; }
+    .queue-item-icon.call { background: #1a4731; }
+    .queue-item-icon.playlist { background: #4a1942; }
+
+    .queue-item-title {
+      font-size: 15px;
+      font-weight: 500;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #f5f5f5;
+      text-decoration: none;
+    }
+
+    a.queue-item-title:active { opacity: 0.6; }
+
+    .queue-item .delete-bg {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+      background: #dc2626;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: white;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 16px;
+      color: #555;
+    }
+
+    .empty-state p {
+      font-size: 15px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <% if (items.length > 0) { %>
+      <% const first = items[0]; %>
+      <div class="go-section" id="go-section">
+        <button id="go" class="go-button"
+          data-id="<%= first.id %>"
+          data-type="<%= first.type %>"
+          data-provider="<%= first.provider || '' %>"
+          data-provider-id="<%= first.provider_id || '' %>"
+          data-url="<%= first.url || '' %>"
+          data-progress="<%= first.progress_seconds || 0 %>"
+          data-title="<%= first.title %>"
+          data-playlist-index="<%= first.playlist_current_index || 0 %>"
+          data-playlist-count="<%= first.playlist_count || 0 %>"
+          data-playlist-title="<%= first.playlist_title || '' %>"
+          data-current-video-id="<%= first.current_video_id || '' %>">GO</button>
+      </div>
+    <% } else { %>
+      <div class="go-section" id="go-section">
+        <div class="go-button empty">GO</div>
+      </div>
+    <% } %>
+
+    <div id="yt-container"></div>
+
+    <div id="now-playing">
+      <div class="now-playing-bar">
+        <div class="now-playing-info">
+          <span class="now-playing-source" id="np-source"></span>
+          <span class="now-playing-title" id="np-title"></span>
+        </div>
+        <div id="spotify-embed" style="display:none;border-radius:8px;overflow:hidden;margin-bottom:8px;"></div>
+        <div class="now-playing-progress">
+          <span class="now-playing-time" id="np-elapsed">0:00</span>
+          <div class="now-playing-progress-track" id="progress-wrap">
+            <div class="now-playing-progress-fill" id="progress-bar"></div>
+          </div>
+          <span class="now-playing-time" id="np-remaining">0:00</span>
+        </div>
+        <div class="now-playing-controls">
+          <button class="now-playing-pause" id="pause-btn">▶ Play</button>
+          <button class="now-playing-skip" id="next-btn">Skip ⏭</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="queue-header">
+      <h2>Up Next · <%= items.length %> items</h2>
+      <% if (items.length > 1) { %>
+        <form method="POST" action="/shuffle" style="margin:0;">
+          <button type="submit" class="shuffle-button">🎰 Shuffle</button>
+        </form>
+      <% } %>
+    </div>
+
+    <% if (items.length === 0) { %>
+      <div class="empty-state">
+        <p>Nothing queued yet.<br>Send links or "call Mom"<br>to your Telegram bot.</p>
+      </div>
+    <% } else { %>
+      <ul class="queue-list">
+        <% items.forEach(item => { %>
+          <li class="queue-item"
+              data-id="<%= item.id %>"
+              data-type="<%= item.type %>"
+              data-provider="<%= item.provider || '' %>"
+              data-provider-id="<%= item.provider_id || '' %>"
+              data-url="<%= item.url || '' %>"
+              data-progress="<%= item.progress_seconds || 0 %>"
+              data-title="<%= item.title %>"
+              data-playlist-index="<%= item.playlist_current_index || 0 %>"
+              data-playlist-count="<%= item.playlist_count || 0 %>"
+              data-playlist-title="<%= item.playlist_title || '' %>"
+              data-current-video-id="<%= item.current_video_id || '' %>">
+            <div class="delete-bg">Delete</div>
+            <div class="queue-item-content">
+              <div class="queue-item-icon <%= item.type === 'playlist' ? 'playlist' : item.provider === 'youtube' ? 'youtube' : item.provider === 'spotify' ? 'spotify' : item.type %>">
+                <% if (item.type === 'playlist') { %>📋<% } else if (item.provider === 'youtube') { %>▶<% } else if (item.provider === 'spotify') { %>🎵<% } else if (item.type === 'link') { %>🔗<% } else if (item.type === 'call') { %>📞<% } %>
+              </div>
+              <% const displayTitle = item.type === 'playlist' && item.playlist_title ? item.playlist_title : item.title; %>
+              <% if (item.url) { %>
+                <a href="<%= item.url %>" class="queue-item-title"><%= displayTitle %></a>
+              <% } else { %>
+                <span class="queue-item-title"><%= displayTitle %></span>
+              <% } %>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
